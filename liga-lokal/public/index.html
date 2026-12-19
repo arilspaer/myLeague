@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Papan Liga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        bg: 'var(--bg)', surface: 'var(--surface)', field: 'var(--field)',
+        ink: 'var(--ink)', mute: 'var(--mute)', line: 'var(--line)',
+        accent: 'var(--accent)', 'accent-ink': 'var(--accent-ink)', 'accent-soft': 'var(--accent-soft)',
+        win: 'var(--win)', 'win-bg': 'var(--win-bg)',
+        draw: 'var(--draw)', 'draw-bg': 'var(--draw-bg)',
+        loss: 'var(--loss)', 'loss-bg': 'var(--loss-bg)'
+      },
+      fontFamily: {
+        display: ['"Barlow Condensed"', '"Arial Narrow"', 'Impact', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif']
+      }
+    }
+  }
+};
+</script>
+<style>
+/* Layout: satu kolom sempit seperti papan skor. Nama liga besar di atas, tiga tab (Klasemen, Laga, Tim), isi berganti di bawahnya. */
+:root {
+  --bg: #EDF1EC;
+  --surface: #FAFBF9;
+  --field: #FFFFFF;
+  --ink: #14211A;
+  --mute: #58695F;
+  --line: #D1DAD1;
+  --accent: #0D7A43;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DDEFE3;
+  --win: #0D7A43;
+  --win-bg: #DDEFE3;
+  --draw: #55635B;
+  --draw-bg: #E2E8E3;
+  --loss: #B3261E;
+  --loss-bg: #F8E0DD;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1511; --surface: #15201A; --field: #0D1511;
+    --ink: #E6EFE8; --mute: #8FA498; --line: #26362C;
+    --accent: #3FD48A; --accent-ink: #04140B; --accent-soft: #173326;
+    --win: #3FD48A; --win-bg: #173326;
+    --draw: #A3B1A8; --draw-bg: #222E27;
+    --loss: #FF8076; --loss-bg: #3A1E1C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1511; --surface: #15201A; --field: #0D1511;
+  --ink: #E6EFE8; --mute: #8FA498; --line: #26362C;
+  --accent: #3FD48A; --accent-ink: #04140B; --accent-soft: #173326;
+  --win: #3FD48A; --win-bg: #173326;
+  --draw: #A3B1A8; --draw-bg: #222E27;
+  --loss: #FF8076; --loss-bg: #3A1E1C;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wrap {
+  max-width: 46rem;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(28px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+[data-armed] { border-color: var(--loss) !important; color: var(--loss) !important; }
+.tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+summary { list-style-position: inside; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+<style type="text/tailwindcss">
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-semibold border border-line bg-surface text-ink hover:border-ink; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-semibold border border-accent bg-accent text-accent-ink hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed; }
+  .btn-quiet { @apply inline-flex items-center justify-center h-8 px-2 text-xs font-medium text-mute border border-transparent hover:text-ink shrink-0; }
+  .icon-btn { @apply inline-flex items-center justify-center w-8 h-8 text-mute hover:text-ink shrink-0; }
+  .field { @apply h-10 px-3 w-full min-w-0 bg-field border border-line text-ink text-sm placeholder:text-mute focus:border-accent; }
+  .score { @apply w-11 h-11 p-0 text-center font-display text-2xl font-bold bg-field border border-line text-ink focus:border-accent; }
+  .tab { @apply font-display uppercase text-lg font-semibold tracking-wide pb-2 -mb-px text-mute border-b-2 border-transparent hover:text-ink; }
+  .lbl { @apply text-xs uppercase tracking-wider text-mute; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="flex flex-col gap-3">
+    <label for="league-name" class="sr-only">Nama liga</label>
+    <input id="league-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Nama liga" title="Klik untuk mengganti nama liga"
+      class="w-full min-w-0 bg-transparent p-0 border-0 border-b border-transparent hover:border-line focus:border-accent font-display uppercase font-bold tracking-tight leading-none text-5xl sm:text-7xl text-ink placeholder:text-mute">
+    <div class="flex items-center justify-between gap-4 text-sm text-mute">
+      <span id="summary"></span>
+      <span id="pekan" class="font-display uppercase tracking-wide text-base text-ink"></span>
+    </div>
+    <div class="h-1 bg-line" role="presentation"><div id="bar" class="h-full bg-accent" style="width:0%"></div></div>
+  </header>
+
+  <div id="sample-banner" hidden class="mt-5 p-3 bg-accent-soft border border-line text-sm flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <p class="min-w-0 grow basis-64">Ini data contoh supaya kamu bisa melihat cara kerjanya. Kosongkan untuk mulai dengan tim sendiri.</p>
+    <div class="flex gap-2">
+      <button type="button" class="btn" data-act="reset" data-arm data-arm-text="Yakin?">Kosongkan</button>
+      <button type="button" class="btn" data-act="keep-sample">Pakai data ini</button>
+    </div>
+  </div>
+
+  <nav id="tabs" class="flex gap-6 mt-7 border-b border-line" aria-label="Bagian aplikasi">
+    <a class="tab" href="#klasemen">Klasemen</a>
+    <a class="tab" href="#laga">Laga</a>
+    <a class="tab" href="#tim">Tim</a>
+  </nav>
+
+  <main class="mt-6">
+    <section id="view-klasemen" class="flex flex-col gap-4">
+      <div id="table-wrap"></div>
+      <p class="text-xs text-mute">M menang, S seri, K kalah, GM gol memasukkan, GK gol kemasukan, SG selisih gol. Menang 3 poin, seri 1, kalah 0.</p>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-1 grow basis-56 min-w-0">
+          <label for="tiebreak" class="lbl">Jika poin sama, urutkan dengan</label>
+          <select id="tiebreak" class="field">
+            <option value="gd">Selisih gol, lalu gol memasukkan</option>
+            <option value="h2h">Hasil pertemuan langsung dulu</option>
+          </select>
+        </div>
+        <button type="button" class="btn" data-act="copy-table">Salin untuk WhatsApp</button>
+      </div>
+    </section>
+
+    <section id="view-laga" hidden class="flex flex-col gap-6"></section>
+
+    <section id="view-tim" hidden class="flex flex-col gap-4">
+      <form id="team-form" class="flex flex-col gap-2">
+        <label for="team-input" class="lbl">Tambah tim atau pemain</label>
+        <div class="flex gap-2">
+          <input id="team-input" type="text" maxlength="200" autocomplete="off" placeholder="Contoh: Elang Merah, Hiu Biru" class="field">
+          <button type="submit" class="btn-primary shrink-0">Tambah</button>
+        </div>
+        <p class="text-xs text-mute">Pisahkan dengan koma untuk memasukkan banyak nama sekaligus.</p>
+      </form>
+      <div id="team-list"></div>
+
+      <details class="bg-surface border border-line mt-4">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Cadangan data</summary>
+        <div class="px-4 pb-4 flex flex-col gap-3">
+          <p class="text-sm text-mute">Data hanya hidup selama server jalan. Salin teks cadangan dan simpan di catatan. Kalau server dinyalakan ulang, tempel kembali di sini untuk memulihkan.</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn" data-act="copy-json">Salin cadangan</button>
+            <button type="button" class="btn" data-act="restore-json">Pulihkan dari teks</button>
+            <button type="button" class="btn" data-act="reset" data-arm data-arm-text="Yakin hapus semua?">Hapus semua data</button>
+          </div>
+          <label for="backup-text" class="sr-only">Teks cadangan</label>
+          <textarea id="backup-text" rows="4" placeholder="Tempel teks cadangan di sini" class="field h-auto py-2 font-mono text-xs"></textarea>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="mt-10 pt-4 border-t border-line text-xs text-mute flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <span>Data tersimpan sementara di server. Semua perangkat melihat isi yang sama.</span>
+    <span id="conn" class="inline-flex items-center gap-1.5"></span>
+  </footer>
+</div>
+
+<div role="status" class="fixed left-0 right-0 bottom-0 flex justify-center pointer-events-none" style="padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));">
+  <div id="toast" hidden class="bg-ink text-bg text-sm font-medium px-4 py-2"></div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+'use strict';
+
+const { isDone, computeTable, makeFixtures } = window.LeagueLogic;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- State dan sinkron dengan server ---------- */
+let state = { name: '', tiebreak: 'gd', mode: 'single', sample: false, teams: [], matches: [] };
+let version = 0;
+let boot = null;
+let loaded = false;
+let inflight = 0;
+let lastResp = null;
+let queue = Promise.resolve();
+let toastTimer, nameTimer;
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+function setConn(ok) {
+  $('conn').innerHTML = ok
+    ? '<span class="inline-block w-2 h-2 bg-accent"></span>Tersambung ke server'
+    : '<span class="inline-block w-2 h-2 bg-loss"></span>Terputus, mencoba lagi';
+}
+
+function applyServer(j) {
+  if (!j || !j.state) return;
+  if (j.boot !== boot) { boot = j.boot; version = 0; }
+  if (j.version < version) return;
+  version = j.version;
+  state = j.state;
+  loaded = true;
+  renderAll();
+}
+
+// Aksi dikirim satu per satu supaya urutannya terjaga. Selama ada yang berjalan,
+// hasil dari server ditahan dan baru dipakai setelah antrean kosong.
+function send(action) {
+  inflight++;
+  const run = () => fetch('/api/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(action)
+  }).then(r => r.json().then(j => ({ ok: r.ok, j })));
+  const p = queue.then(run, run);
+  queue = p.then(() => {}, () => {});
+  return p.then(({ ok, j }) => {
+    setConn(true);
+    if (!ok) { toast(j.error || 'Aksi ditolak'); return null; }
+    lastResp = j;
+    if (j.message) toast(j.message);
+    return j;
+  }, () => {
+    setConn(false);
+    toast('Tidak bisa terhubung ke server');
+    return null;
+  }).then(res => {
+    inflight--;
+    if (inflight === 0) {
+      if (lastResp) { const j = lastResp; lastResp = null; applyServer(j); }
+      else poll();
+    }
+    return res;
+  });
+}
+
+async function poll() {
+  if (inflight > 0) return;
+  try {
+    const r = await fetch('/api/state?since=' + version + '&boot=' + encodeURIComponent(boot || ''), { cache: 'no-store' });
+    const j = await r.json();
+    setConn(true);
+    if (inflight > 0) return;
+    if (!j.unchanged) applyServer(j);
+  } catch (e) {
+    setConn(false);
+  }
+}
+
+function copyText(text) {
+  return new Promise(resolve => {
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* abaikan */ }
+      ta.remove();
+      resolve(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => resolve(true), fallback);
+    } else {
+      fallback();
+    }
+  });
+}
+
+/* ---------- Render ---------- */
+const teamName = id => { const t = state.teams.find(x => x.id === id); return t ? t.name : '?'; };
+const fmtGd = n => (n > 0 ? '+' + n : String(n));
+const chip = c => '<span class="inline-flex items-center justify-center w-5 h-5 text-[11px] font-bold '
+  + (c === 'M' ? 'bg-win-bg text-win' : c === 'S' ? 'bg-draw-bg text-draw' : 'bg-loss-bg text-loss') + '">' + c + '</span>';
+
+function renderBanner() { $('sample-banner').hidden = !loaded || !state.sample; }
+
+function renderHeader() {
+  if (!loaded) {
+    $('summary').textContent = 'Menghubungkan ke server';
+    $('pekan').textContent = '';
+    $('bar').style.width = '0%';
+    return;
+  }
+  const total = state.matches.length;
+  const done = state.matches.filter(isDone).length;
+  $('summary').textContent = total
+    ? done + ' dari ' + total + ' laga selesai'
+    : (state.teams.length ? state.teams.length + ' tim, belum ada jadwal' : 'Belum ada tim');
+  const open = state.matches.filter(m => !isDone(m)).map(m => m.md);
+  $('pekan').textContent = total ? (open.length ? 'Pekan ' + Math.min(...open) : 'Musim selesai') : '';
+  $('bar').style.width = total ? Math.round((done / total) * 100) + '%' : '0%';
+}
+
+function renderStandings() {
+  const wrap = $('table-wrap');
+  if (!loaded) {
+    wrap.innerHTML = '<div class="bg-surface border border-line p-8 text-center text-mute">Memuat data dari server</div>';
+    return;
+  }
+  if (!state.teams.length) {
+    wrap.innerHTML = '<div class="bg-surface border border-line p-8 text-center">'
+      + '<p class="font-display uppercase text-2xl font-bold">Belum ada tim</p>'
+      + '<p class="text-mute mt-1">Tambah nama tim atau pemain, lalu klasemen muncul di sini.</p>'
+      + '<a class="btn-primary mt-4" href="#tim">Tambah tim</a></div>';
+    return;
+  }
+  const rows = computeTable(state.teams, state.matches, state.tiebreak);
+  const th = 'py-2 px-1.5 text-center font-medium';
+  const td = 'py-2.5 px-1.5 text-center';
+  const body = rows.map((r, i) => {
+    const lead = i === 0 && r.p > 0;
+    return '<tr class="border-b border-line last:border-b-0' + (lead ? ' bg-accent-soft' : '') + '">'
+      + '<td class="py-2.5 pl-3 pr-1 text-left font-display text-lg font-bold ' + (lead ? 'text-accent' : 'text-mute') + '">' + (i + 1) + '</td>'
+      + '<td class="py-2.5 px-2 text-left font-medium leading-tight break-words">' + esc(r.name) + '</td>'
+      + '<td class="' + td + '">' + r.p + '</td>'
+      + '<td class="' + td + '">' + r.w + '</td>'
+      + '<td class="' + td + '">' + r.d + '</td>'
+      + '<td class="' + td + '">' + r.l + '</td>'
+      + '<td class="' + td + ' hidden sm:table-cell">' + r.gf + '</td>'
+      + '<td class="' + td + ' hidden sm:table-cell">' + r.ga + '</td>'
+      + '<td class="' + td + (r.gd === 0 ? ' text-mute' : '') + '">' + fmtGd(r.gd) + '</td>'
+      + '<td class="py-2 px-1.5 text-center font-display text-2xl font-bold">' + r.pts + '</td>'
+      + '<td class="py-2 pl-1.5 pr-3 hidden md:table-cell"><span class="inline-flex gap-1">' + r.form.slice(-5).map(chip).join('') + '</span></td>'
+      + '</tr>';
+  }).join('');
+  wrap.innerHTML = '<div class="bg-surface border border-line overflow-x-auto"><table class="w-full text-sm tabular-nums">'
+    + '<thead><tr class="text-mute text-xs uppercase tracking-wider border-b border-line">'
+    + '<th class="py-2 pl-3 pr-1 text-left font-medium w-8">#</th>'
+    + '<th class="py-2 px-2 text-left font-medium">Tim</th>'
+    + '<th class="' + th + '" title="Main">Main</th>'
+    + '<th class="' + th + '" title="Menang">M</th>'
+    + '<th class="' + th + '" title="Seri">S</th>'
+    + '<th class="' + th + '" title="Kalah">K</th>'
+    + '<th class="' + th + ' hidden sm:table-cell" title="Gol memasukkan">GM</th>'
+    + '<th class="' + th + ' hidden sm:table-cell" title="Gol kemasukan">GK</th>'
+    + '<th class="' + th + '" title="Selisih gol">SG</th>'
+    + '<th class="' + th + ' text-ink" title="Poin">Poin</th>'
+    + '<th class="py-2 pl-1.5 pr-3 text-left font-medium hidden md:table-cell">Form</th>'
+    + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+function updatePekan() {
+  document.querySelectorAll('[data-pekan]').forEach(el => {
+    const md = Number(el.dataset.pekan);
+    const ms = state.matches.filter(m => m.md === md);
+    const d = ms.filter(isDone).length;
+    const all = ms.length > 0 && d === ms.length;
+    el.textContent = d + '/' + ms.length + ' selesai';
+    el.classList.toggle('text-accent', all);
+    el.classList.toggle('text-mute', !all);
+  });
+}
+
+function syncScores() {
+  document.querySelectorAll('[data-side]').forEach(inp => {
+    if (inp === document.activeElement) return;
+    const m = state.matches.find(x => x.id === inp.dataset.m);
+    if (!m) return;
+    const v = m[inp.dataset.side];
+    const s = v === null ? '' : String(v);
+    if (inp.value !== s) inp.value = s;
+  });
+}
+
+function renderLaga() {
+  const el = $('view-laga');
+  if (!loaded) { el.innerHTML = '<div class="bg-surface border border-line p-8 text-center text-mute">Memuat data dari server</div>'; return; }
+  const ids = state.teams.map(t => t.id);
+  const preview = makeFixtures(ids, state.matches, state.mode);
+  const hasMatches = state.matches.length > 0;
+  const genLabel = hasMatches
+    ? (preview.length ? 'Lengkapi jadwal (' + preview.length + ' laga)' : 'Jadwal sudah lengkap')
+    : 'Buat jadwal' + (preview.length ? ' (' + preview.length + ' laga)' : '');
+  const opts = '<option value="">Pilih tim</option>' + state.teams.map(t => '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>').join('');
+  const nextMd = Math.max(1, ...state.matches.map(m => m.md));
+
+  let html = '<div class="bg-surface border border-line p-4 flex flex-col gap-5">'
+    + '<div class="flex flex-wrap items-end gap-3">'
+    + '<div class="flex flex-col gap-1 grow basis-48 min-w-0"><label for="mode" class="lbl">Format jadwal</label>'
+    + '<select id="mode" class="field"><option value="single"' + (state.mode === 'single' ? ' selected' : '') + '>Sekali bertemu</option>'
+    + '<option value="double"' + (state.mode === 'double' ? ' selected' : '') + '>Kandang dan tandang</option></select></div>'
+    + '<button type="button" class="btn-primary" data-act="gen"' + (preview.length ? '' : ' disabled') + '>' + genLabel + '</button>'
+    + (hasMatches ? '<button type="button" class="btn" data-act="clear-matches" data-arm data-arm-text="Yakin hapus jadwal?">Hapus semua jadwal</button>' : '')
+    + '</div>'
+    + '<form id="match-form" class="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_auto] gap-3 items-end">'
+    + '<div class="flex flex-col gap-1 min-w-0"><label for="mf-home" class="lbl">Kandang</label><select id="mf-home" class="field">' + opts + '</select></div>'
+    + '<div class="flex flex-col gap-1 min-w-0"><label for="mf-away" class="lbl">Tandang</label><select id="mf-away" class="field">' + opts + '</select></div>'
+    + '<div class="flex flex-col gap-1 min-w-0"><label for="mf-md" class="lbl">Pekan</label><input id="mf-md" type="number" min="1" max="99" value="' + nextMd + '" inputmode="numeric" class="field"></div>'
+    + '<button type="submit" class="btn col-span-2 sm:col-span-1"' + (state.teams.length < 2 ? ' disabled' : '') + '>Tambah laga</button>'
+    + '</form></div>';
+
+  if (!hasMatches) {
+    html += '<div class="bg-surface border border-line p-8 text-center">'
+      + '<p class="font-display uppercase text-2xl font-bold">Belum ada jadwal</p>'
+      + '<p class="text-mute mt-1">' + (state.teams.length < 2
+        ? 'Tambah minimal dua tim dulu, lalu jadwal bisa dibuat otomatis.'
+        : 'Tekan Buat jadwal untuk membagi semua tim bertanding, atau tambah laga satu per satu.') + '</p>'
+      + (state.teams.length < 2 ? '<a class="btn-primary mt-4" href="#tim">Tambah tim</a>' : '')
+      + '</div>';
+  } else {
+    const groups = new Map();
+    state.matches.forEach(m => { if (!groups.has(m.md)) groups.set(m.md, []); groups.get(m.md).push(m); });
+    const trash = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="square"/></svg>';
+    html += [...groups.keys()].sort((a, b) => a - b).map(md => {
+      const ms = groups.get(md);
+      const rows = ms.map(m => {
+        const h = esc(teamName(m.home)), a = esc(teamName(m.away));
+        return '<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-3 px-2 sm:px-3 py-2" data-match="' + m.id + '">'
+          + '<span class="text-right font-medium leading-tight break-words">' + h + '</span>'
+          + '<div class="flex items-center gap-1">'
+          + '<input id="s-' + m.id + '-h" data-m="' + m.id + '" data-side="hg" type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="–" aria-label="Gol ' + h + '" value="' + (m.hg === null ? '' : m.hg) + '" class="score">'
+          + '<span class="text-mute font-display text-xl">:</span>'
+          + '<input id="s-' + m.id + '-a" data-m="' + m.id + '" data-side="ag" type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="–" aria-label="Gol ' + a + '" value="' + (m.ag === null ? '' : m.ag) + '" class="score">'
+          + '</div>'
+          + '<span class="font-medium leading-tight break-words">' + a + '</span>'
+          + '<button type="button" class="icon-btn" data-act="del-match" data-id="' + m.id + '" data-arm aria-label="Hapus laga ' + h + ' lawan ' + a + '" title="Klik dua kali untuk menghapus laga">' + trash + '</button>'
+          + '</div>';
+      }).join('');
+      return '<section class="flex flex-col gap-2">'
+        + '<div class="flex items-baseline justify-between gap-3">'
+        + '<h3 class="font-display uppercase text-xl font-bold tracking-wide">Pekan ' + md + '</h3>'
+        + '<span class="text-xs tabular-nums text-mute" data-pekan="' + md + '"></span></div>'
+        + '<div class="bg-surface border border-line divide-y divide-line">' + rows + '</div></section>';
+    }).join('');
+  }
+  el.innerHTML = html;
+  updatePekan();
+}
+
+function renderTim() {
+  const el = $('team-list');
+  if (!loaded) { el.innerHTML = '<p class="text-sm text-mute">Memuat data dari server</p>'; return; }
+  if (!state.teams.length) {
+    el.innerHTML = '<p class="text-sm text-mute">Belum ada tim. Ketik nama di atas lalu tekan Tambah.</p>';
+    return;
+  }
+  el.innerHTML = '<ul class="bg-surface border border-line divide-y divide-line px-3">'
+    + state.teams.map((t, i) => {
+      const n = state.matches.filter(m => m.home === t.id || m.away === t.id).length;
+      return '<li class="flex items-center gap-3 py-2">'
+        + '<span class="w-6 shrink-0 text-right text-sm text-mute tabular-nums">' + (i + 1) + '</span>'
+        + '<input id="tn-' + t.id + '" data-team-name="' + t.id + '" type="text" maxlength="40" autocomplete="off" value="' + esc(t.name) + '" aria-label="Nama tim ' + (i + 1) + '" class="field">'
+        + '<span class="hidden sm:inline w-14 shrink-0 text-right text-xs text-mute tabular-nums">' + n + ' laga</span>'
+        + '<button type="button" class="btn-quiet" data-act="del-team" data-id="' + t.id + '" data-arm data-arm-text="Yakin?">Hapus</button>'
+        + '</li>';
+    }).join('') + '</ul>';
+}
+
+/* Daftar laga dan daftar tim berisi kolom isian. Selama salah satunya sedang diketik,
+   gambar ulang ditunda supaya kursor tidak hilang, lalu dikejar saat fokus pindah. */
+let lagaSig = '', timSig = '';
+let lagaPending = false, timPending = false;
+
+const editingIn = id => {
+  const a = document.activeElement;
+  return !!a && $(id).contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT');
+};
+
+const lagaSigNow = () => [state.mode, loaded, state.teams.map(t => t.id + ':' + t.name).join(','),
+  state.matches.map(m => m.id + ':' + m.md + ':' + m.home + ':' + m.away).join(',')].join('|');
+
+function refreshLaga() {
+  const sig = lagaSigNow();
+  if (sig === lagaSig) { syncScores(); updatePekan(); return; }
+  if (editingIn('view-laga')) { lagaPending = true; syncScores(); return; }
+  renderLaga();
+  lagaSig = sig;
+  lagaPending = false;
+}
+function forceLaga() { renderLaga(); lagaSig = lagaSigNow(); lagaPending = false; }
+
+function refreshTim() {
+  const sig = [loaded, state.teams.map(t => t.id + ':' + t.name + ':' + state.matches.filter(m => m.home === t.id || m.away === t.id).length).join(',')].join('|');
+  if (sig === timSig) return;
+  if (editingIn('team-list')) { timPending = true; return; }
+  renderTim();
+  timSig = sig;
+  timPending = false;
+}
+
+function syncInputs() {
+  const n = $('league-name');
+  if (document.activeElement !== n) n.value = state.name;
+  const t = $('tiebreak');
+  if (document.activeElement !== t) t.value = state.tiebreak;
+}
+
+function renderAll() {
+  renderBanner();
+  renderHeader();
+  renderStandings();
+  refreshLaga();
+  refreshTim();
+  syncInputs();
+}
+
+document.addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (lagaPending) refreshLaga();
+    if (timPending) refreshTim();
+  }, 0);
+});
+
+/* ---------- Teks klasemen untuk WhatsApp ---------- */
+function tableText() {
+  const rows = computeTable(state.teams, state.matches, state.tiebreak);
+  const w = Math.min(16, Math.max(4, ...rows.map(r => r.name.length)));
+  const head = '#'.padStart(2) + ' ' + 'Tim'.padEnd(w) + ' ' + 'Main'.padStart(4) + ' ' + 'SG'.padStart(4) + ' ' + 'Poin'.padStart(4);
+  const lines = rows.map((r, i) => String(i + 1).padStart(2) + ' ' + r.name.slice(0, w).padEnd(w) + ' ' + String(r.p).padStart(4) + ' ' + fmtGd(r.gd).padStart(4) + ' ' + String(r.pts).padStart(4));
+  return '*Klasemen ' + (state.name || 'Liga') + '*\n```\n' + head + '\n' + lines.join('\n') + '\n```';
+}
+
+/* ---------- Aksi pengguna ---------- */
+function run(act, b) {
+  switch (act) {
+    case 'gen': send({ type: 'generate' }); break;
+    case 'clear-matches': send({ type: 'clearMatches' }); break;
+    case 'del-match': send({ type: 'deleteMatch', id: b.dataset.id }); break;
+    case 'del-team': send({ type: 'deleteTeam', id: b.dataset.id }); break;
+    case 'reset': send({ type: 'reset' }); break;
+    case 'keep-sample': send({ type: 'keepSample' }); break;
+    case 'copy-table':
+      if (!state.teams.length) { toast('Belum ada tim'); break; }
+      copyText(tableText()).then(ok => toast(ok ? 'Klasemen disalin, tinggal tempel di WhatsApp' : 'Browser menolak menyalin'));
+      break;
+    case 'copy-json': {
+      const json = JSON.stringify(state);
+      copyText(json).then(ok => {
+        if (ok) { toast('Cadangan disalin'); return; }
+        const ta = $('backup-text');
+        ta.value = json;
+        ta.focus();
+        ta.select();
+        toast('Salin manual dari kotak teks');
+      });
+      break;
+    }
+    case 'restore-json': {
+      let s;
+      try { s = JSON.parse($('backup-text').value); } catch (e) { toast('Teks cadangan tidak valid'); break; }
+      send({ type: 'restore', state: s });
+      break;
+    }
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.hasAttribute('data-arm') && !b.dataset.armed) {
+    b.dataset.armed = '1';
+    if (b.dataset.armText) { b.dataset.orig = b.innerHTML; b.textContent = b.dataset.armText; }
+    setTimeout(() => {
+      if (!b.dataset.armed) return;
+      delete b.dataset.armed;
+      if (b.dataset.orig !== undefined) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; }
+    }, 3500);
+    return;
+  }
+  run(b.dataset.act, b);
+});
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-side]')) {
+    const m = state.matches.find(x => x.id === t.dataset.m);
+    if (!m) return;
+    const v = t.value.trim();
+    let n = v === '' ? null : parseInt(v, 10);
+    if (n !== null && (Number.isNaN(n) || n < 0)) { n = null; t.value = ''; }
+    if (n !== null && n > 99) { n = 99; t.value = '99'; }
+    m[t.dataset.side] = n;
+    renderHeader();
+    renderStandings();
+    updatePekan();
+    send({ type: 'setScore', id: m.id, side: t.dataset.side, value: n });
+  } else if (t.id === 'league-name') {
+    const v = t.value;
+    state.name = v;
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(() => send({ type: 'setName', name: v }), 500);
+  }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'tiebreak') {
+    state.tiebreak = t.value === 'h2h' ? 'h2h' : 'gd';
+    renderStandings();
+    send({ type: 'setTiebreak', value: state.tiebreak });
+  } else if (t.id === 'mode') {
+    state.mode = t.value === 'double' ? 'double' : 'single';
+    forceLaga();
+    send({ type: 'setMode', value: state.mode });
+  } else if (t.id === 'league-name') {
+    clearTimeout(nameTimer);
+    send({ type: 'setName', name: t.value });
+  } else if (t.dataset && t.dataset.teamName) {
+    const team = state.teams.find(x => x.id === t.dataset.teamName);
+    if (!team) return;
+    const name = t.value.trim().slice(0, 40);
+    if (!name) { t.value = team.name; toast('Nama tim tidak boleh kosong'); return; }
+    if (name === team.name) return;
+    team.name = name;
+    t.value = name;
+    renderStandings();
+    send({ type: 'renameTeam', id: team.id, name });
+  }
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id === 'team-form') {
+    e.preventDefault();
+    const input = $('team-input');
+    const names = input.value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+    if (!names.length) { toast('Ketik nama tim dulu'); return; }
+    send({ type: 'addTeams', names }).then(r => { if (r) input.value = ''; });
+    input.focus();
+  } else if (e.target.id === 'match-form') {
+    e.preventDefault();
+    const h = $('mf-home').value, a = $('mf-away').value;
+    const md = parseInt($('mf-md').value, 10);
+    if (!h || !a) { toast('Pilih tim kandang dan tandang'); return; }
+    if (h === a) { toast('Kandang dan tandang harus tim yang berbeda'); return; }
+    send({ type: 'addMatch', home: h, away: a, md: md > 0 ? md : 1 });
+  }
+});
+
+/* ---------- Tab lewat hash ---------- */
+const VIEWS = ['klasemen', 'laga', 'tim'];
+function route() {
+  const h = location.hash.slice(1);
+  const v = VIEWS.includes(h) ? h : 'klasemen';
+  VIEWS.forEach(n => {
+    $('view-' + n).hidden = n !== v;
+    const a = document.querySelector('#tabs a[href="#' + n + '"]');
+    if (n === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange', route);
+
+$('conn').innerHTML = '<span class="inline-block w-2 h-2 bg-mute"></span>Menghubungkan';
+renderAll();
+route();
+poll();
+setInterval(poll, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>
